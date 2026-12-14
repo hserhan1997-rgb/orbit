@@ -8,8 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Orbit">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f1ff">
 <meta name="referrer" content="no-referrer">
 <title>Orbit</title>
 <style>
@@ -18,12 +17,9 @@
   --accent:#007aff; --imp:#ff9500; --done:#34c759; --danger:#ff3b30; --fill:rgba(118,118,128,.12);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
   --safe-b:env(safe-area-inset-bottom,0px);
-  color-scheme:light dark;
+  color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#000; --card:#1c1c1e; --card2:#242426; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.5);
-  --accent:#0a84ff; --imp:#ff9f0a; --done:#30d158; --danger:#ff453a; --fill:rgba(118,118,128,.24);
-}}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:17px;line-height:1.35}
@@ -152,6 +148,20 @@ svg{display:block}
 @keyframes fade{from{opacity:0}}
 @keyframes up{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Colour tiles look */
+:root{--bg:#f4f1ff;--accent:#7c3aed;--imp:#ef4444;--fill:rgba(124,58,237,.10);--sep:rgba(124,58,237,.14)}
+.brand .logo{background:linear-gradient(135deg,#7c3aed,#ec4899)}
+.ltitle h1,.ltitle h1.today{color:#7c3aed}.ltitle h1.week{color:#ec4899}.ltitle h1.general{color:#0ea5e9}
+.seg{background:transparent;gap:8px;padding:0}.seg button{background:#fff;border-radius:14px;height:44px;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.seg button[aria-selected=true]{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.35)}
+.seg button[aria-selected=true] .n{color:#fff}
+.group{background:transparent;overflow:visible}
+.row{background:color-mix(in srgb,var(--c,#fff) 12%,#fff);border-radius:16px;margin-bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.row+.row .rbody{border-top:0}
+.fchip{border:0;background:color-mix(in srgb,var(--c,#7c3aed) 16%,#fff);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.fchip[aria-pressed=true]{background:#7c3aed;color:#fff}
+.row.done .circle span{background:#22c55e;border-color:#22c55e}
 </style>
 </head>
 <body>
@@ -533,7 +543,7 @@ function row(t, opts = {}) {
   else if (t.time) sub.push(h('span', null, t.time));
   if (t.cal) sub.push(h('span', { class: 'note', title: 'Sent to Google Calendar', html: ICON.cal }));
   if (notes) sub.push(h('span', { class: 'note', html: ICON.note + `<span>${notes}</span>` }));
-  return h('div', { class: 'row' + (done ? ' done' : ''), 'data-id': t.id, style: t.id === ui.justAdded ? null : 'animation:none' },
+  return h('div', { class: 'row' + (done ? ' done' : ''), 'data-id': t.id, style: (t.category ? `--c:${catColor(t.category)};` : '') + (t.id === ui.justAdded ? '' : 'animation:none') },
     h('button', { class: 'circle' + (t.important ? ' imp' : ''), type: 'button', 'aria-label': t.done ? `Mark not done: ${t.title}` : `Mark done: ${t.title}`, 'aria-pressed': String(t.done), onclick: () => toggleDone(t.id) }, h('span', { html: ICON.check })),
     h('button', { class: 'rbody', type: 'button', onclick: () => openTask(t.id) },
       h('span', { class: 'rtitle' }, t.important ? h('span', { class: 'bang', 'aria-label': 'Important' }, '!!') : null, t.title),
