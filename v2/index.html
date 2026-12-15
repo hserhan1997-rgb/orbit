@@ -152,7 +152,7 @@ svg{display:block}
 /* Colour tiles look */
 :root{--bg:#f4f1ff;--accent:#7c3aed;--imp:#ef4444;--fill:rgba(124,58,237,.10);--sep:rgba(124,58,237,.14)}
 .brand .logo{background:linear-gradient(135deg,#7c3aed,#ec4899)}
-.ltitle h1,.ltitle h1.today{color:#7c3aed}.ltitle h1.week{color:#ec4899}.ltitle h1.general{color:#0ea5e9}
+.ltitle h1,.ltitle h1.today{color:#7c3aed}.ltitle h1.week{color:#ec4899}.ltitle h1.days{color:#f97316}.ltitle h1.general{color:#0ea5e9}
 .seg{background:transparent;gap:8px;padding:0}.seg button{background:#fff;border-radius:14px;height:44px;box-shadow:0 2px 6px rgba(0,0,0,.06)}
 .seg button[aria-selected=true]{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.35)}
 .seg button[aria-selected=true] .n{color:#fff}
@@ -162,6 +162,8 @@ svg{display:block}
 .fchip{border:0;background:color-mix(in srgb,var(--c,#7c3aed) 16%,#fff);box-shadow:0 1px 3px rgba(0,0,0,.04)}
 .fchip[aria-pressed=true]{background:#7c3aed;color:#fff}
 .row.done .circle span{background:#22c55e;border-color:#22c55e}
+.seg button{font-size:14px;padding:0 4px;gap:4px;white-space:nowrap;min-width:0}
+@media (max-width:360px){.seg{gap:4px}.seg button{font-size:12.5px;padding:0 2px;gap:3px}.seg .n{font-size:11px}}
 </style>
 </head>
 <body>
@@ -177,6 +179,7 @@ svg{display:block}
     <button role="tab" data-view="today" type="button">Today <span class="n" id="nToday"></span></button>
     <button role="tab" data-view="week" type="button">This week <span class="n" id="nWeek"></span></button>
     <button role="tab" data-view="general" type="button">General <span class="n" id="nGeneral"></span></button>
+    <button role="tab" data-view="days" type="button">Week <span class="n" id="nDays"></span></button>
   </nav>
   <main id="view"></main>
 </div>
@@ -469,7 +472,7 @@ function normalize(raw) {
   return { version: 3, tasks, categories };
 }
 let data = { version: 3, tasks: [], categories: [...DEFAULT_CATS] };
-const ui = { view: 'today', cat: 'all', showDone: { today: false, general: false, week: false }, recent: new Set(), justAdded: null };
+const ui = { view: 'today', cat: 'all', showDone: { today: false, general: false, week: false, days: false }, recent: new Set(), justAdded: null };
 const findTask = id => data.tasks.find(t => t.id === id);
 const catColor = name => { const i = data.categories.findIndex(c => c.toLowerCase() === (name || '').toLowerCase()); return i < 0 ? 'var(--sub)' : PALETTE[i % PALETTE.length]; };
 function commit() { render(); Store.save(data).then(ok => { if (!ok) toast('Could not save on this device'); }); }
@@ -524,9 +527,11 @@ function render() {
   $('#nToday').textContent = open.filter(t => t.day === tk).length || '';
   $('#nWeek').textContent = open.filter(t => t.day && t.day >= wk[0] && t.day <= wk[6]).length || '';
   $('#nGeneral').textContent = open.filter(t => !t.day).length || '';
+  const nd = next7().map(keyOf);
+  $('#nDays').textContent = open.filter(t => t.day && t.day >= nd[0] && t.day <= nd[6]).length || '';
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === ui.view)));
   const y = window.scrollY;
-  $('#view').replaceChildren(ui.view === 'today' ? viewToday() : ui.view === 'week' ? viewWeek() : viewGeneral());
+  $('#view').replaceChildren(ui.view === 'today' ? viewToday() : ui.view === 'week' ? viewWeek() : ui.view === 'days' ? viewDays() : viewGeneral());
   window.scrollTo(0, y);
   ui.justAdded = null;
 }
@@ -590,6 +595,24 @@ function viewWeek() {
         h('div', { class: 'group' }, visible.length ? visible.map(t => row(t)) : h('div', { class: 'empty', style: 'padding:14px' }, 'No tasks')));
     }),
     all.some(t => t.done) ? h('button', { class: 'showdone', type: 'button', onclick: () => { ui.showDone.week = !ui.showDone.week; render(); } }, ui.showDone.week ? 'Hide completed' : 'Show completed') : null);
+}
+
+/* Week: the next 7 days from today, each day in time order, untimed last */
+function next7() { const d0 = parseKey(todayKey()); return [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; }); }
+const byTime = (a, b) => ((a.time ? 0 : 1) - (b.time ? 0 : 1)) || (a.time || '').localeCompare(b.time || '') || (b.important - a.important) || (a.created - b.created);
+function viewDays() {
+  const days = next7(), keys = days.map(keyOf), tk = keys[0];
+  const all = data.tasks.filter(t => t.day && t.day >= keys[0] && t.day <= keys[6] && byCat(t));
+  return h('div', null, title('Week', 'days', all.filter(t => !t.done).length, `Next 7 days · ${fmtDM(days[0])} – ${fmtDM(days[6])}`), filterChips(),
+    days.map((d, i) => {
+      const k = keys[i], list = all.filter(t => t.day === k);
+      const visible = list.filter(t => !t.done || ui.showDone.days || ui.recent.has(t.id)).sort(byTime);
+      const n = list.filter(t => !t.done).length;
+      return h('section', { class: 'dayblock', 'data-day': k },
+        h('div', { class: 'ghead' + (i === 0 ? ' is-today' : '') }, i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtWd(d), h('small', null, fmtDM(d) + (n ? ` · ${n}` : ''))),
+        h('div', { class: 'group' }, visible.length ? visible.map(t => row(t)) : h('div', { class: 'empty', style: 'padding:10px 14px' }, 'Free day')));
+    }),
+    all.some(t => t.done) ? h('button', { class: 'showdone', type: 'button', onclick: () => { ui.showDone.days = !ui.showDone.days; render(); } }, ui.showDone.days ? 'Hide completed' : 'Show completed') : null);
 }
 
 /* ============================ Sheets (modals) ============================ */
